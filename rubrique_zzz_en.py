@@ -147,9 +147,36 @@ def traduire(cles, cache):
             print(f"  Chiffres différents, texte français conservé : {fr[:60]}")
         time.sleep(3)
 
+BOUTON = '<a class="lang" id="lg" href="en/index.html" hreflang="en">English</a>'
+STYLE_LANG = "<style>.menu a.lang{margin-inline-start:auto;border:1px solid rgba(255,255,255,.45);border-radius:999px;padding:4px 12px;margin-top:6px;margin-bottom:6px}</style>"
+SCRIPT_LANG = r"""<script>
+(function(){var lg=document.getElementById('lg');if(!lg)return;
+var en=document.documentElement.lang==='en',f=location.pathname.split('/').pop()||'index.html',cible=en?'../'+f:'en/'+f;
+lg.href=en?'../index.html':'en/index.html';
+fetch(cible,{method:'HEAD'}).then(function(r){if(r.ok)lg.href=cible}).catch(function(){});
+if(en){document.addEventListener('click',function(ev){var a=ev.target.closest&&ev.target.closest('a');if(!a)return;var h=a.getAttribute('href');
+ if(!h||/^(https?:|#|mailto:|\.\.)/.test(h)||h.indexOf('.html')<0)return;ev.preventDefault();
+ fetch(h,{method:'HEAD'}).then(function(r){location.href=r.ok?h:'../'+h}).catch(function(){location.href=h})})}
+})();
+</script>"""
+
+
+def avec_bouton(h):
+    """Ajoute le bouton de langue (et son script) à une page française qui n'en a pas encore."""
+    if 'id="lg"' in h:
+        return h
+    h = re.sub(r'(<div class="menu"><div class="wrap">.*?)(</div></div>)', lambda m: m.group(1) + BOUTON + m.group(2), h, count=1, flags=re.S)
+    if "menu a.lang" not in h:
+        h = h.replace("</head>", STYLE_LANG + "</head>", 1)
+    if "document.getElementById('lg')" not in h:
+        h = h.replace("</body>", SCRIPT_LANG + "</body>", 1)
+    return h
+
+
 
 def finaliser(h):
     h = h.replace('<html lang="fr"', '<html lang="en"', 1)
+    h = h.replace("fetch('data/", "fetch('../data/")
     return h.replace('<footer><div class="wrap">',
                      '<footer><div class="wrap"><p>Automatic English translation (AI) of the French original; the French version prevails.</p>', 1)
 
@@ -166,12 +193,18 @@ def page_analyseur():
 
 
 def main():
-    if not getattr(bulletin, "EN_ACTIVE", False):
-        print("Version anglaise désactivée.")
+    if getattr(bulletin, "EN_ACTIVE", True) is False:  # désactivation volontaire uniquement
+        print("Version anglaise désactivée volontairement (EN_ACTIVE = False).")
         return
     dest = SORTIE / "en"
     dest.mkdir(parents=True, exist_ok=True)
-    pages = {f.name: f.read_text(encoding="utf-8") for f in SORTIE.glob("*.html")}
+    pages = {}
+    for f in SORTIE.glob("*.html"):
+        original = f.read_text(encoding="utf-8")
+        modifie = avec_bouton(original)
+        if modifie != original:
+            f.write_text(modifie, encoding="utf-8")
+        pages[f.name] = modifie
     pages["analyseur.html"] = page_analyseur()
     ordre = [n for n in PRIORITE if n in pages] + sorted((n for n in pages if n not in PRIORITE),
                                                          key=lambda n: (SORTIE / n).stat().st_mtime if (SORTIE / n).exists() else 0, reverse=True)
