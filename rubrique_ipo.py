@@ -150,7 +150,8 @@ def telecharger(forme):
                          headers={"User-Agent": identite, "Accept-Encoding": "gzip, deflate", "Accept": "application/atom+xml, application/xml;q=0.9, */*;q=0.8"})
         if r.status_code == 200:
             return r.content
-        derniere = f"HTTP {r.status_code} ({identite.split()[0]}) : {re.sub(r'<[^>]+>', ' ', str(r.text))[:140].strip()}"
+        brut = re.sub(r"(?is)<(style|script)[^>]*>.*?</\\1>", " ", str(r.text))
+        derniere = f"HTTP {r.status_code} ({identite.split()[0]}) : {' '.join(re.sub(r'<[^>]+>', ' ', brut).split())[:110]}"
         time.sleep(2)
     raise RuntimeError(derniere)
 
@@ -236,8 +237,9 @@ def bloc_annuaire(liens_verifies):
         for pays, bourse, u1, regul, u2 in lignes:
             (a1, ok1), (a2, ok2) = liens_verifies[n], liens_verifies[n + 1]
             n += 2
-            l1 = f'<a href="{e(a1)}" target="_blank" rel="noopener">{e(bourse)}</a>' if ok1 else e(bourse)
-            l2 = f'<a href="{e(a2)}" target="_blank" rel="noopener">{e(regul)}</a>' if ok2 else e(regul)
+            # le lien est toujours affiché : un site qui refuse les lectures automatiques reste ouvert aux visiteurs
+            l1 = f'<a href="{e(a1)}" target="_blank" rel="noopener">{e(bourse)}</a>'
+            l2 = f'<a href="{e(a2)}" target="_blank" rel="noopener">{e(regul)}</a>'
             corps += f"<tr><td>{e(pays)}</td><td>{l1}</td><td>{l2}</td></tr>"
         html += (f'<div class="bloc"><h3>{e(region)}</h3><div class="scroll"><table class="dir"><tr><th>Pays</th><th>Bourse</th><th>Régulateur</th></tr>{corps}</table></div></div>')
     return html

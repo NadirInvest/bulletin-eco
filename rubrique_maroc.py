@@ -62,7 +62,7 @@ CSS_MAROC = """
 """
 
 TRIAGE = """Voici des liens extraits d'une page du site officiel « @NOM@ » (Maroc).
-Choisis jusqu'à @N@ liens qui mènent probablement à une actualité, un communiqué, un rapport, une note ou un texte réglementaire à contenu économique, récent et utile aux citoyens et aux entreprises.
+Choisis les @N@ meilleurs liens (au moins 2 si possible) qui mènent probablement à une actualité, un communiqué, un rapport, une note ou un texte réglementaire à contenu économique, récent et utile aux citoyens et aux entreprises.
 Exclus : navigation, pages institutionnelles génériques, contacts, galeries, cérémonies protocolaires, offres d'emploi, marchés publics et communiqués purement techniques ou répétitifs (par exemple les adjudications courantes de bons du Trésor), sauf enjeu économique clair.
 Réponds UNIQUEMENT avec un JSON : {"choix": [liste d'identifiants]}.
 Liens (id, texte) :
@@ -79,8 +79,9 @@ Règles strictes :
 - « contexte », « analyse », « impact » et « pistes » : tu peux t'appuyer sur des connaissances économiques générales, présentées comme éclairage, sans inventer de chiffres ni de textes de loi. Les effets sur les citoyens sont des scénarios possibles (« pourrait », « selon les hypothèses »), jamais des certitudes.
 - Ton neutre : aucune opinion politique, aucun jugement sur des personnes ; la critique porte sur les limites, les risques et les points non précisés.
 - Si le texte évoque une loi, un décret, un amendement ou une circulaire, résume ce que dit la source dans « cadre_juridique » et rappelle de vérifier le texte officiel (Bulletin officiel) ; sinon laisse « cadre_juridique » vide.
-- Réponds UNIQUEMENT avec un JSON valide :
-{"titre": "titre clair et attractif", "chapeau": "2 à 3 phrases",
+- Si le document n'est pas une actualité économique, financière, réglementaire ou statistique utile (page générique, présentation institutionnelle, cérémonie), réponds uniquement {"pertinent": false}.
+- Sinon, réponds UNIQUEMENT avec un JSON valide :
+{"pertinent": true, "titre": "titre clair et attractif", "chapeau": "2 à 3 phrases",
 "faits": "120 à 180 mots", "contexte": "120 à 180 mots sur l'environnement national et international",
 "analyse": "150 à 200 mots", "impact": ["3 à 4 éléments courts, par exemple « Pour les ménages : ... », « Pour les entreprises : ... », seulement si pertinents"],
 "pistes": ["3 à 4 pistes concrètes pour les citoyens, les entreprises ou les décideurs, formulées comme des pistes"],
@@ -93,10 +94,21 @@ def nettoyer(t):
 
 
 def telecharger(url):
-    r = requests.get(url, headers=UA, timeout=40, allow_redirects=True)
-    if r.status_code != 200:
-        raise RuntimeError(f"HTTP {r.status_code}")
-    return r.text
+    """Télécharge une page ; en cas d'échec, réessaie avec l'adresse sans « www » (ou avec)."""
+    variantes = [url]
+    h = urllib.parse.urlparse(url)
+    alt = h._replace(netloc=h.netloc[4:] if h.netloc.startswith("www.") else "www." + h.netloc).geturl()
+    variantes.append(alt)
+    derniere = None
+    for u in variantes:
+        try:
+            r = requests.get(u, headers=UA, timeout=40, allow_redirects=True)
+            if r.status_code == 200:
+                return r.text
+            derniere = RuntimeError(f"HTTP {r.status_code}")
+        except Exception as erreur:
+            derniere = RuntimeError(str(erreur).split("(")[0][:60] or "connexion impossible")
+    raise derniere
 
 
 def liens_de(page_html, base):
@@ -128,18 +140,53 @@ def charger_json(chemin, defaut):
         return defaut
 
 
+MOTS = ["communiqu", "note ", "rapport", "situation", "indicateur", "budget", "loi ", "décret", "projet", "circulaire", "taux", "inflation",
+        "croissance", "emploi", "exportation", "importation", "investissement", "réforme", "finances", "fiscal", "impôt", "change", "prix",
+        "agricol", "campagne", "récolte", "filière", "bulletin", "amendement", "convention", "dette", "trésor", "commerce", "industri"]
+
+
+def par_mots_cles(liens, n):
+    """Choix de secours sans IA : liens dont le texte contient le plus de mots économiques."""
+    notes = sorted(((sum(1 for mot in MOTS if mot in l["texte"].lower()), -i, l) for i, l in enumerate(liens)), reverse=True)
+    return [l for score, _i, l in notes if score > 0][:n]
+
+
+ECHECS_IA = {"n": 0}  # si l'IA échoue deux fois de suite, on passe aux mots-clés pour les sources suivantes (gain de temps)
+
+
 def choisir(nom, liens, n):
     if not liens:
         return []
+    if ECHECS_IA["n"] >= 2:
+        return par_mots_cles(liens, n)
     texte = "\n".join(f"{i + 1}. {l['texte']}" for i, l in enumerate(liens))
-    res = bulletin.appeler_gemini_json(TRIAGE.replace("@NOM@", nom).replace("@N@", str(n)).replace("@LIENS@", texte), minimum_mots=0)
-    ids = [i for i in res.get("choix", []) if isinstance(i, int) and 1 <= i <= len(liens)]
-    return [liens[i - 1] for i in ids[:n]]
+    prompt = TRIAGE.replace("@NOM@", nom).replace("@N@", str(n)).replace("@LIENS@", texte)
+    ids = []
+    try:
+        res = bulletin.appeler_gemini_json(prompt, minimum_mots=0)
+        for i in (res.get("choix", []) if isinstance(res, dict) else res):
+            try:
+                ids.append(int(str(i).strip().rstrip(".")))
+            except ValueError:
+                continue
+        ECHECS_IA["n"] = 0
+    except Exception as erreur:
+        ECHECS_IA["n"] += 1
+        print(f"    Sélection par l'IA impossible ({str(erreur)[:60]}) : repli sur les mots-clés")
+    retenus = [liens[i - 1] for i in ids if 1 <= i <= len(liens)][:n]
+    return retenus or par_mots_cles(liens, n)
 
 
 def rediger(nom, titre, texte):
     prompt = ARTICLE.replace("@NOM@", nom).replace("@TITRE@", titre).replace("@TEXTE@", texte)
-    art = bulletin.appeler_gemini_json(prompt, minimum_mots=450)
+    art = bulletin.appeler_gemini_json(prompt, minimum_mots=0)
+    if art.get("pertinent") is False:
+        return None
+    if bulletin.compter_mots(art) < 450:  # analyse trop courte : une seconde demande, en insistant sur le développement
+        art2 = bulletin.appeler_gemini_json(prompt + "\n\nATTENTION : ta réponse précédente était trop courte. Développe chaque section "
+                                            "(explications, exemples, détails concrets) pour atteindre au moins 450 mots au total.", minimum_mots=0)
+        if art2.get("pertinent") is not False and bulletin.compter_mots(art2) > bulletin.compter_mots(art):
+            art = art2
     if not art.get("titre") or not art.get("faits") or not art.get("analyse"):
         raise ValueError("réponse de l'IA incomplète")
     return art
@@ -250,7 +297,8 @@ def main():
             liens = liens_de(telecharger(url), url)
             statuts[id_] = {"etat": f"accessible ({len(liens)} liens lus)" if liens else "accessible, aucun lien exploitable", "date": date}
             print(f"  {nom} : {statuts[id_]['etat']}")
-            choisis = [c for c in choisir(nom, [l for l in liens if l["url"] not in vus], 2)]
+            choisis = choisir(nom, [l for l in liens if l["url"] not in vus], 2)
+            print(f"    {len(choisis)} publication(s) retenue(s) : " + " | ".join(c["texte"][:50] for c in choisis))
             candidats += [(id_, nom, c) for c in choisis]
             time.sleep(4)
         except Exception as erreur:
@@ -267,6 +315,9 @@ def main():
                 print(f"  Texte trop court, ignoré : {c['texte'][:60]}")
                 continue
             art = rediger(nom, c["texte"], texte)
+            if art is None:
+                print(f"  Jugé non pertinent par l'IA, ignoré : {c['texte'][:60]}")
+                continue
             fichier = f"maroc-{date}-{id_}-{len(publies) + 1}.html"
             (SORTIE / fichier).write_text(page_article(art, nom, c["texte"], c["url"], date), encoding="utf-8")
             publies.append({"fichier": fichier, "date": date, "sujet": nom, "titre": art["titre"], "chapeau": art.get("chapeau", "")})
