@@ -157,7 +157,7 @@ function ap(){var n=0,q=etat.q.toLowerCase();items.forEach(function(i){var ok=(e
 var c=document.getElementById('compte');if(c)c.textContent=document.documentElement.lang==='en'?(n+' filing'+(n>1?'s':'')):(n+' dépôt'+(n>1?'s':''))}
 document.querySelectorAll('.puce').forEach(function(p){p.addEventListener('click',function(){document.querySelectorAll('.puce').forEach(function(x){x.classList.remove('actif')});p.classList.add('actif');etat.c=p.dataset.c;ap()})});
 var r=document.getElementById('rech');if(r)r.addEventListener('input',function(ev){etat.q=ev.target.value;ap()});ap()})();
-</script></div></main><aside class="cote" id="cd"></aside></div><footer><div class="wrap">Contenu généré par IA à partir de sources officielles ; ne constitue pas un conseil en investissement.</div></footer><script>
+</script></div></main><aside class="cote" id="cd"></aside></div><footer><div class="wrap">Contenu informatif établi à partir de sources officielles citées ; il ne constitue pas un conseil en investissement. <a href="methode.html" style="color:inherit;text-decoration:underline">Méthode et transparence</a></div></footer><script>
 (function(){
 var EN=document.documentElement.lang==='en',LC=EN?'en-GB':'fr-FR',BD=EN?'../data/':'data/';
 function nm(it){return EN&&it.nom_en?it.nom_en:it.nom}
