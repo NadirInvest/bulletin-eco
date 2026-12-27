@@ -21,6 +21,13 @@
   "couleur": "#0b7285"
  },
  {
+  "cle": "economie",
+  "nom": "Économie",
+  "description": "analyses macro et microéconomiques tirées d'articles scientifiques récents",
+  "page": "economie.html",
+  "couleur": "#2f9e44"
+ },
+ {
   "cle": "analyseur",
   "nom": "Analyseur financier",
   "description": "outil en ligne : ratios, équilibre financier, diagnostic et valorisation de votre entreprise",
@@ -54,13 +61,6 @@
   "description": "actualité économique marocaine analysée : sources officielles, lois, impacts pour les citoyens et pistes de solution",
   "page": "maroc.html",
   "couleur": "#c1272d"
- },
- {
-  "cle": "economie",
-  "nom": "Économie",
-  "description": "analyses macro et microéconomiques tirées d'articles scientifiques récents",
-  "page": "economie.html",
-  "couleur": "#2f9e44"
  },
  {
   "cle": "programme",
