@@ -1,12 +1,5 @@
 [
  {
-  "cle": "fiscalite",
-  "nom": "Fiscalité",
-  "description": "une analyse par pays chaque semaine, avec lecture historique et comparaison internationale",
-  "page": "fiscalite.html",
-  "couleur": "#7a3cff"
- },
- {
   "cle": "management",
   "nom": "Management",
   "description": "synthèses de la recherche récente sur les comportements managériaux, avec des solutions concrètes",
@@ -33,6 +26,13 @@
   "description": "outil en ligne : ratios, équilibre financier, diagnostic et valorisation de votre entreprise",
   "page": "analyseur.html",
   "couleur": "#364fc7"
+ },
+ {
+  "cle": "fiscalite",
+  "nom": "Fiscalité",
+  "description": "une analyse par pays chaque semaine, avec lecture historique et comparaison internationale",
+  "page": "fiscalite.html",
+  "couleur": "#7a3cff"
  },
  {
   "cle": "ipo",
