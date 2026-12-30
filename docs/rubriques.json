@@ -7,13 +7,6 @@
   "couleur": "#e8590c"
  },
  {
-  "cle": "grh",
-  "nom": "GRH",
-  "description": "les préoccupations des entreprises en ressources humaines, éclairées par la recherche, avec des solutions",
-  "page": "grh.html",
-  "couleur": "#0b7285"
- },
- {
   "cle": "economie",
   "nom": "Économie",
   "description": "analyses macro et microéconomiques tirées d'articles scientifiques récents",
@@ -61,6 +54,13 @@
   "description": "actualité économique marocaine analysée : sources officielles, lois, impacts pour les citoyens et pistes de solution",
   "page": "maroc.html",
   "couleur": "#c1272d"
+ },
+ {
+  "cle": "grh",
+  "nom": "GRH",
+  "description": "les préoccupations des entreprises en ressources humaines, éclairées par la recherche, avec des solutions",
+  "page": "grh.html",
+  "couleur": "#0b7285"
  },
  {
   "cle": "programme",
